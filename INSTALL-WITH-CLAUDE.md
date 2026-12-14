@@ -13,8 +13,8 @@
 ## Instructions for Claude
 
 The user pasted this file to install the **brain-docs** skill from
-`https://github.com/IAbhishekJhaI/brain` (branch `main`, skill folder
-`brain-docs/`). Follow the steps below in order. Ask the user only where a
+`https://github.com/IAbhishekJhaI/brain` (latest release, or branch `main`
+as a fallback; skill folder `brain-docs/`). Follow the steps below in order. Ask the user only where a
 step says to ask. Before step 4, tell the user in one line what you are
 about to download and where it will go. Keep the user's project untouched
 until step 8, and change it there only if they say yes.
@@ -54,18 +54,47 @@ Call the chosen path `TARGET` below.
 ### 4. Download into a temporary folder
 
 Make a new empty temp folder outside the project (call it `TMP`) and fetch
-the repo into it. Never download into the user's project.
+the skill into it. Never download into the user's project. Use the first
+source below that works, and stop there.
 
-If `git` is available:
+**a. The latest release (preferred).** The release package is a zip whose
+top-level folder is `brain-docs/`. Try `brain-docs.skill` first; if that
+returns 404, try `brain-docs.zip` (some releases ship that name instead).
+Unpack it into `$TMP/brain`, so the skill lands at `$TMP/brain/brain-docs`.
+VERSION is the release tag: the last part of the URL that
+`https://github.com/IAbhishekJhaI/brain/releases/latest` redirects to.
+
+```bash
+# macOS / Linux
+REL=https://github.com/IAbhishekJhaI/brain/releases/latest/download
+curl -fsSL -o "$TMP/brain-docs.zip" "$REL/brain-docs.skill" \
+  || curl -fsSL -o "$TMP/brain-docs.zip" "$REL/brain-docs.zip"
+unzip -q "$TMP/brain-docs.zip" -d "$TMP/brain"
+curl -fsSIL -o /dev/null -w '%{url_effective}\n' https://github.com/IAbhishekJhaI/brain/releases/latest   # ends in /tag/VERSION
+```
+
+```powershell
+# Windows PowerShell
+$REL = "https://github.com/IAbhishekJhaI/brain/releases/latest/download"
+try   { Invoke-WebRequest -UseBasicParsing -Uri "$REL/brain-docs.skill" -OutFile "$TMP\brain-docs.zip" }
+catch { Invoke-WebRequest -UseBasicParsing -Uri "$REL/brain-docs.zip"   -OutFile "$TMP\brain-docs.zip" }
+Expand-Archive -Path "$TMP\brain-docs.zip" -DestinationPath "$TMP\brain"
+(Invoke-WebRequest -UseBasicParsing -Uri https://github.com/IAbhishekJhaI/brain/releases/latest).BaseResponse.ResponseUri.AbsoluteUri   # ends in /tag/VERSION
+```
+
+If both downloads fail, or `$TMP/brain/brain-docs/SKILL.md` doesn't exist
+after unpacking, delete `$TMP/brain` and use **b**.
+
+**b. Fallback: clone `main`** (only if **a** failed and `git` is available):
 
 ```bash
 git clone --depth 1 https://github.com/IAbhishekJhaI/brain.git "$TMP/brain"
-git -C "$TMP/brain" rev-parse --short HEAD   # remember this as VERSION
+git -C "$TMP/brain" rev-parse --short HEAD   # remember this as "main @ <hash>" for VERSION
 ```
 
-Without `git`, download the zip of `main` and unpack it. The unpacked folder
-is `brain-main`; use it wherever `$TMP/brain` appears below. VERSION is
-"main (zip)".
+**c. Last resort: the zip of `main`** (only if **a** failed and there is no
+`git`). The unpacked folder is `brain-main`; use it wherever `$TMP/brain`
+appears below. VERSION is "main (zip)".
 
 ```bash
 # macOS / Linux
@@ -163,4 +192,6 @@ End with a short summary:
 - **Network or GitHub blocked:** point the user to the manual options in the
   README: download `brain-docs.skill` from
   https://github.com/IAbhishekJhaI/brain/releases, or copy the folder by hand.
-- **`unzip` missing on Linux:** use `python3 -m zipfile -e "$TMP/brain.zip" "$TMP"`.
+- **`unzip` missing on Linux:** use `python3 -m zipfile -e <zip> <folder>`
+  with the same zip and folder as the `unzip` line you were running
+  (`"$TMP/brain-docs.zip" "$TMP/brain"` for the release).
