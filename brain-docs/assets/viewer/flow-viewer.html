@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Bump this when the viewer changes; the brain-docs skill re-copies older versions. -->
-<meta name="brain-docs-viewer" content="2">
+<meta name="brain-docs-viewer" content="3">
 <title>Tracer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1136,7 +1136,7 @@ function componentsSvg(ov) {
   const w = names.map(n => Math.min(240, textW(n, FONT) + 28));
   const pos = []; let x = PAD, H = 0;
   const colH = cols.map(c => c ? c.length * BH + (c.length - 1) * GAPY : 0);
-  const maxH = Math.max(...colH, BH);
+  const maxH = Math.max(...colH.filter(h => h != null), BH); // a cycle can leave empty columns
   cols.forEach((c, ci) => {
     if (!c) return;
     const cw = Math.max(...c.map(i => w[i]));
