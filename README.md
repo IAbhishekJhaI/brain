@@ -26,6 +26,11 @@ phases, failure notes and a presentation mode for non-engineers. It also has
 call-tree and graph views, a component overview, jump-to search, a file index
 and a lint report. No build step, and it works offline.
 
+![The flow viewer stepping through the checkout, sign-in, payment and search flows of a demo shop](docs/media/flow-viewer.gif)
+
+*The viewer on a demo project ([`docs/demo/flow.md`](docs/demo/flow.md)):
+overview, stepping through a trace, presentation mode, switching flows.*
+
 Start a fresh session weeks later, and Claude can answer "why did we reject
 the fallback provider?" or "what's still blocking the deploy?" from the docs
 — no archaeology through git history or old chats.
@@ -42,6 +47,43 @@ the fallback provider?" or "what's still blocking the deploy?" from the docs
 Get any agent up to date on your project — its flow, its constraints, the
 *why* behind every decision — in seconds. That's what `brain-docs` is for.
 
+## Does it help?
+
+We ran the same prompts in fresh Claude Code sessions on one real project
+(a FastAPI + Next.js app with a mature brain), 4 runs with the brain and 4
+without, on Claude Sonnet. Averages:
+
+| | Without brain | With brain | Change |
+|---|---|---|---|
+| **Briefing task** (explain flows and *why* they're built that way) | | | |
+| Wall time | 102 s | 76 s | **−26%** |
+| Input tokens | 1.74 M | 1.22 M | **−30%** |
+| Tool calls | 33 | 23 | **−32%** |
+| **Bugfix task** (symptom you can grep for) | | | |
+| Wall time | 220 s | 238 s | +8% |
+| Input tokens | 1.17 M | 1.39 M | +19% |
+| Tool calls | 15 | 18 | +16% |
+
+When the question is "how does this work and why", the brain saves real time
+and tokens: the agent reads the relevant flow and decisions instead of
+searching the codebase. When the bug can be found by searching for its
+symptom, the brain makes no measurable difference; the bugfix gaps are
+smaller than the run-to-run spread.
+
+## Why not a vector DB?
+
+Coding agents don't search code by meaning. They search for exact names
+(`grep create_order`) and follow the calls from there. A vector index of
+code chunks gives them text that *looks* related, not the path the code
+actually takes.
+
+`flow.md` is that path written down: which function calls which, in what
+order, across which boundaries, with file paths. The agent opens the right
+files on the first try instead of crawling the repo. And the *why* — the
+alternative you rejected, the tradeoff you accepted — isn't in the code at
+all, so no index of the code can find it. `decisions.md` holds it, as plain
+text any agent can grep, with nothing to host or re-embed.
+
 ## What the skill does
 
 **Setup mode** — in a project without a `brain/` folder, it:
@@ -50,8 +92,11 @@ Get any agent up to date on your project — its flow, its constraints, the
    save it in git (see [Which options should I pick?](#which-options-should-i-pick))
 3. Installs a standing rule into your `CLAUDE.md` so the docs get updated
    every session automatically — even sessions where the skill itself never triggers
-4. Traces your actual codebase into `flow.md` (not just a skeleton)
-5. Logs every meaningful decision since setup into `decisions.md` and files to-do items
+4. Installs a Stop hook that sends Claude back to update `brain/` when it
+   tries to end a turn that changed code without touching the docs
+   (see [The Stop hook](#the-stop-hook))
+5. Traces your actual codebase into `flow.md` (not just a skeleton)
+6. Logs every meaningful decision since setup into `decisions.md` and files to-do items
     uncovered by your agent into `todo.md`
 
 **Upgrade mode** — Trigger it with *"upgrade the brain flow doc"* .
@@ -118,13 +163,14 @@ match, and runs it. The skill will:
 2. Ask who the brain is for (just you, or your team) and whether to save
    it in git — see [Which options should I pick?](#which-options-should-i-pick)
 3. Add the standing rule to your `CLAUDE.md` (creating it if needed)
-4. Trace your actual codebase into `flow.md`
-5. Copy the viewer to `brain/flow-viewer.html`
+4. Install the Stop hook in `.claude/settings.local.json`
+5. Trace your actual codebase into `flow.md`
+6. Copy the viewer to `brain/flow-viewer.html`
 
 **You only do this once per project.** After setup, the standing rule lives in
-`CLAUDE.md` (which Claude loads every session automatically), so the docs keep
-loading, updating, and staying current across every future session on their
-own — no need to re-run anything.
+`CLAUDE.md` (which Claude loads every session automatically) and the Stop hook
+checks every turn, so the docs keep loading, updating, and staying current
+across every future session on their own — no need to re-run anything.
 
 ### Which options should I pick?
 
@@ -159,7 +205,8 @@ history; that is why local is the safe default.)
 
 ## Use
 
-After setup, just work normally — the `CLAUDE.md` rule prompts the updates.
+After setup, just work normally — the `CLAUDE.md` rule prompts the updates,
+and the Stop hook catches the turns where Claude forgets.
 Handy phrases:
 
 - *"log this decision"* / *"update the brain docs"* — force an update mid-work
@@ -172,6 +219,28 @@ The three files answer three questions:
 - **`brain/flow.md`** → *"What calls what, in what order?"* (current-state call trees)
 - **`brain/todo.md`** → *"What's broken / limited / worth doing?"* (grouped by topic, 🔴🟠🟡🟢🔵 tagged; completed items move to an optional `brain/archive.md`)
 
+## The Stop hook
+
+A rule in `CLAUDE.md` asks Claude to update the brain, but on a busy turn it
+often doesn't. The Stop hook turns the rule into a checkpoint. Setup always
+installs it: `brain/tools/brain_hook.py`, registered in
+`.claude/settings.local.json` (or the shared `.claude/settings.json` for a
+team that chose "Everyone").
+
+- **While Claude works**, after every file write or edit, the hook notes the
+  file: code, or a file inside `brain/`.
+- **When Claude tries to end its turn**, the hook checks: if code changed and
+  nothing in `brain/` did, Claude is sent back once with the list of changed
+  files and what to update (decisions, flows whose path changed, todos). If
+  nothing was worth recording, Claude says so in one line and stops.
+- **It can't loop**: the second attempt to stop always goes through. At most
+  a turn that changed code costs one extra short reply.
+- **It can't break anything**: Python standard library only, does nothing in
+  a project without `brain/`, and gets out of the way on any error.
+
+It sees edits made with Claude's file tools, not files changed by shell
+commands.
+
 ## Team mode
 
 A solo brain assumes one person and one agent. On a team that breaks three
@@ -181,7 +250,7 @@ goes stale and nothing records why; two people prepending to one
 explains.
 
 Team mode fixes those for the people who use the brain, **without asking
-anyone else to change anything**. No commit trailers, no hooks, no CI. Say
+anyone else to change anything**. No commit trailers, no git hooks, no CI. Say
 *"set up a team brain"* (or *"switch the brain to team mode"* in a repo that
 already has a solo one).
 
@@ -191,6 +260,7 @@ brain/
 ├── decisions/           one file per decision, with author / commits / PR
 ├── ledger/              commits that need no decision entry
 ├── tools/brain.py       helper script (Python 3, standard library only)
+├── tools/brain_hook.py  the Stop hook
 └── flow.md  todo.md  flow-viewer.html
 ```
 
@@ -395,6 +465,8 @@ brain-docs/            ← the skill (copy/package this folder)
 │   │   └── flow-viewer.html  ← the visualizer copied into brain/
 │   ├── tools/
 │   │   └── brain.py   ← team-mode helper copied into brain/tools/
+│   ├── hooks/
+│   │   └── brain_hook.py  ← the Stop hook copied into brain/tools/
 │   └── claude-md-snippet.md  ← the standing rule for your CLAUDE.md
 └── references/
     └── examples.md    ← worked examples of each format
