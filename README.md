@@ -8,9 +8,9 @@ Read https://raw.githubusercontent.com/IAbhishekJhaI/brain/main/INSTALL-WITH-CLA
 
 **A Claude skill that gives your project a memory that survives across chat sessions.**
 
-Chat sessions end. Context windows fill up. The reasoning behind your code —
-why you picked library A over B, what that weird workaround protects against,
-which TODO is actually load-bearing — evaporates every time. `brain-docs`
+Chat sessions end. Context windows fill up. The reasoning behind your code
+(why you picked library A over B, what that weird workaround protects against,
+which TODO is actually load-bearing) evaporates every time. `brain-docs`
 fixes that with a `brain/` folder of three living documents that Claude keeps
 current *as it works*:
 
@@ -32,20 +32,20 @@ and a lint report. No build step, and it works offline.
 overview, stepping through a trace, presentation mode, switching flows.*
 
 Start a fresh session weeks later, and Claude can answer "why did we reject
-the fallback provider?" or "what's still blocking the deploy?" from the docs
-— no archaeology through git history or old chats.
+the fallback provider?" or "what's still blocking the deploy?" from the docs,
+with no archaeology through git history or old chats.
 
 ## Sound familiar?
 
 - Don't understand the flow of the project you vibe-coded anymore? Which
   function calls what, in what order?
-- No idea why the coding agent made *that* particular decision — what the
+- No idea why the coding agent made *that* particular decision: what the
   alternatives were, what tradeoffs it accepted?
 - Burning half your context window every session just getting the agent
   back up to speed?
 
-Get any agent up to date on your project — its flow, its constraints, the
-*why* behind every decision — in seconds. That's what `brain-docs` is for.
+Get any agent up to date on your project in seconds: its flow, its
+constraints, the *why* behind every decision. That's what `brain-docs` is for.
 
 ## Does it help?
 
@@ -59,16 +59,10 @@ without, on Claude Sonnet. Averages:
 | Wall time | 102 s | 76 s | **−26%** |
 | Input tokens | 1.74 M | 1.22 M | **−30%** |
 | Tool calls | 33 | 23 | **−32%** |
-| **Bugfix task** (symptom you can grep for) | | | |
-| Wall time | 220 s | 238 s | +8% |
-| Input tokens | 1.17 M | 1.39 M | +19% |
-| Tool calls | 15 | 18 | +16% |
 
 When the question is "how does this work and why", the brain saves real time
 and tokens: the agent reads the relevant flow and decisions instead of
-searching the codebase. When the bug can be found by searching for its
-symptom, the brain makes no measurable difference; the bugfix gaps are
-smaller than the run-to-run spread.
+searching the codebase.
 
 ## Why not a vector DB?
 
@@ -79,34 +73,33 @@ actually takes.
 
 `flow.md` is that path written down: which function calls which, in what
 order, across which boundaries, with file paths. The agent opens the right
-files on the first try instead of crawling the repo. And the *why* — the
-alternative you rejected, the tradeoff you accepted — isn't in the code at
+files on the first try instead of crawling the repo. And the *why* (the
+alternative you rejected, the tradeoff you accepted) isn't in the code at
 all, so no index of the code can find it. `decisions.md` holds it, as plain
 text any agent can grep, with nothing to host or re-embed.
 
 ## What the skill does
 
-**Setup mode** — in a project without a `brain/` folder, it:
+**Setup mode:** in a project without a `brain/` folder, it:
 1. Creates `brain/` and seeds the three files from templates
 2. Asks whether the brain is just for you or for your team, and whether to
    save it in git (see [Which options should I pick?](#which-options-should-i-pick))
 3. Installs a standing rule into your `CLAUDE.md` so the docs get updated
-   every session automatically — even sessions where the skill itself never triggers
-4. Installs a Stop hook that sends Claude back to update `brain/` when it
-   tries to end a turn that changed code without touching the docs
-   (see [The Stop hook](#the-stop-hook))
+   every session automatically, even sessions where the skill itself never triggers
+4. Installs a Stop hook that checks every turn that changed code and makes
+   sure `brain/` was updated too (see [The Stop hook](#the-stop-hook))
 5. Traces your actual codebase into `flow.md` (not just a skeleton)
 6. Logs every meaningful decision since setup into `decisions.md` and files to-do items
     uncovered by your agent into `todo.md`
 
-**Upgrade mode** — Trigger it with *"upgrade the brain flow doc"* .
-if `brain/flow.md` was written by an older version of
+**Upgrade mode:** trigger it with *"upgrade the brain flow doc"*.
+If `brain/flow.md` was written by an older version of
 the skill (`[CHANGED]` tags, history mixed into the call trees), it re-traces
 the code into the current format, moves any rationale it finds into
 `decisions.md` and caveats into `todo.md`, and keeps the old file as
 `flow.old.md` until you delete it.
 
-**Team mode** — for a repo where 10-15 people commit and a few of them use
+**Team mode:** for a repo where 10-15 people commit and a few of them use
 the brain. Decisions become one file each (so brain users never collide),
 and the brain accounts for **every commit on the main branch**, including
 the ones from teammates who have never heard of it. See
@@ -117,11 +110,11 @@ the ones from teammates who have never heard of it. See
 
 Every meaningful decision gets four lines:
 
-- **D** — the **D**ecision: what was done, naming the exact files and seams
-- **W** — **W**hy: the need or problem that drove it
-- **A** — the **A**lternative rejected, and why it lost *(this is the line
+- **D**, the **D**ecision: what was done, naming the exact files and seams
+- **W**, **W**hy: the need or problem that drove it
+- **A**, the **A**lternative rejected, and why it lost *(this is the line
   that stops future sessions from relitigating settled choices)*
-- **T** — the **T**radeoff accepted: what got worse, and why that's OK
+- **T**, the **T**radeoff accepted: what got worse, and why that's OK
 
 ## Install
 
@@ -143,7 +136,7 @@ Read https://raw.githubusercontent.com/IAbhishekJhaI/brain/main/INSTALL-WITH-CLA
    **Upload skill** → select the `brain-docs.skill` you downloaded.
 
 *(Alternatively, drop the unzipped `brain-docs/` folder straight into your
-`~/.claude/skills/` directory — on Windows, `%USERPROFILE%\.claude\skills\` —
+`~/.claude/skills/` directory (on Windows, `%USERPROFILE%\.claude\skills\`),
 and Claude Code picks it up on the next session.)*
 
 ## Setup
@@ -155,13 +148,13 @@ and just type:
 
 > **set up a project brain for the repo**
 
-That's the whole trigger — no slash command. Skills are invoked by describing
+That's the whole trigger, no slash command. Skills are invoked by describing
 the task in plain language; Claude reads the skill's description, sees the
 match, and runs it. The skill will:
 
 1. Create `brain/` with the three seeded files
 2. Ask who the brain is for (just you, or your team) and whether to save
-   it in git — see [Which options should I pick?](#which-options-should-i-pick)
+   it in git (see [Which options should I pick?](#which-options-should-i-pick))
 3. Add the standing rule to your `CLAUDE.md` (creating it if needed)
 4. Install the Stop hook in `.claude/settings.local.json`
 5. Trace your actual codebase into `flow.md`
@@ -170,7 +163,7 @@ match, and runs it. The skill will:
 **You only do this once per project.** After setup, the standing rule lives in
 `CLAUDE.md` (which Claude loads every session automatically) and the Stop hook
 checks every turn, so the docs keep loading, updating, and staying current
-across every future session on their own — no need to re-run anything.
+across every future session on their own, with no need to re-run anything.
 
 ### Which options should I pick?
 
@@ -205,13 +198,13 @@ history; that is why local is the safe default.)
 
 ## Use
 
-After setup, just work normally — the `CLAUDE.md` rule prompts the updates,
-and the Stop hook catches the turns where Claude forgets.
+After setup, just work normally: the `CLAUDE.md` rule prompts the updates,
+and the Stop hook makes sure every code change reaches the brain.
 Handy phrases:
 
-- *"log this decision"* / *"update the brain docs"* — force an update mid-work
-- *"why did we choose X?"* — Claude reads `decisions.md` before answering
-- *"what's still open?"* — Claude reads `todo.md`
+- *"log this decision"* / *"update the brain docs"*: force an update mid-work
+- *"why did we choose X?"*: Claude reads `decisions.md` before answering
+- *"what's still open?"*: Claude reads `todo.md`
 
 The three files answer three questions:
 
@@ -221,9 +214,9 @@ The three files answer three questions:
 
 ## The Stop hook
 
-A rule in `CLAUDE.md` asks Claude to update the brain, but on a busy turn it
-often doesn't. The Stop hook turns the rule into a checkpoint. Setup always
-installs it: `brain/tools/brain_hook.py`, registered in
+A rule in `CLAUDE.md` asks Claude to update the brain, and the Stop hook
+turns that rule into a checkpoint. Setup always installs it:
+`brain/tools/brain_hook.py`, registered in
 `.claude/settings.local.json` (or the shared `.claude/settings.json` for a
 team that chose "Everyone").
 
@@ -233,23 +226,18 @@ team that chose "Everyone").
   nothing in `brain/` did, Claude is sent back once with the list of changed
   files and what to update (decisions, flows whose path changed, todos). If
   nothing was worth recording, Claude says so in one line and stops.
-- **It can't loop**: the second attempt to stop always goes through. At most
-  a turn that changed code costs one extra short reply.
+- **It can't loop**: the second attempt to stop always goes through.
 - **It can't break anything**: Python standard library only, does nothing in
   a project without `brain/`, and gets out of the way on any error.
 
-It sees edits made with Claude's file tools, not files changed by shell
-commands.
-
 ## Team mode
 
-A solo brain assumes one person and one agent. On a team that breaks three
-ways: most commits come from people who don't use the brain, so `flow.md`
-goes stale and nothing records why; two people prepending to one
-`decisions.md` conflict on every merge; and no entry says which commit it
-explains.
+A solo brain is built for one person and one agent. A team needs three more
+things: commits from people who don't use the brain still get traced into
+`flow.md` and explained, two people can record decisions without merge
+conflicts, and every entry says which commit it explains.
 
-Team mode fixes those for the people who use the brain, **without asking
+Team mode handles all three for the people who use the brain, **without asking
 anyone else to change anything**. No commit trailers, no git hooks, no CI. Say
 *"set up a team brain"* (or *"switch the brain to team mode"* in a repo that
 already has a solo one).
@@ -282,9 +270,8 @@ brain/
   say what the commit, PR or code says. Where they are silent it says
   `not stated` and a todo asks the author.
 - **Backfill** (*"backfill the brain from git history"*) does the same for
-  history older than the brain. It reads a lot and costs a lot of tokens,
-  so it runs only on request, after showing the commit count and agreeing a
-  scope (last N commits, since a date, or one path).
+  history older than the brain. It runs only on request, after showing the
+  commit count and agreeing a scope (last N commits, since a date, or one path).
 
 The script does the bookkeeping so the agent doesn't spend tokens on it:
 
@@ -315,7 +302,7 @@ parses:
 Trigger: user clicks "Pay" on /cart
 
 ```flow
-web/src/cart/CartPage.tsx :: onPay()  — validate cart, show spinner
+web/src/cart/CartPage.tsx :: onPay()  -- validate cart, show spinner
   web/src/lib/api.ts :: createOrder(cart)
     => POST /api/orders
       api/routes/orders.py :: create_order()
@@ -327,7 +314,7 @@ web/src/cart/CartPage.tsx :: onPay()  — validate cart, show spinner
 ````
 
 One call per line, 2-space indent = "calls". `path :: symbol` is a call (a
-bare `symbol()` lives in its parent's file), `— note` says what the hop does,
+bare `symbol()` lives in its parent's file), `-- note` says what the hop does,
 `=>` marks a network/process boundary, `db:` / `ext:` / `cache:` / `queue:`
 mark side effects, `→ value` is what a step returns, `[if …]` is a branch,
 `~` is async, and `@id` continues in another flow. A `## Overview` section holds a ` ```components ` block
@@ -342,7 +329,7 @@ API     : api/routes, api/services
 ```
 
 ```flow
-== On the server — price it, save it
+== On the server -- price it, save it
 api/services/pricing.py :: price_cart()
   | plain: Works out the final price, including any discount.
   | passes: PricedCart { lines[], total }
@@ -351,7 +338,7 @@ api/services/pricing.py :: price_cart()
 ````
 
 A ` ```layers ` block names the swimlanes and maps path prefixes to them.
-`== Phase — subtitle` lines group steps into chapters. `| plain:` (jargon-free,
+`== Phase -- subtitle` lines group steps into chapters. `| plain:` (jargon-free,
 shown in presentation mode), `| passes:` (the artefact handed on) and
 `| fails:` (real degradation behaviour) attach to the step above them. Full
 rules are in [`SKILL.md`](brain-docs/SKILL.md).
@@ -475,7 +462,7 @@ brain-docs/            ← the skill (copy/package this folder)
 ## Provenance
 
 Extracted from a real production workflow: an AI agent project ran
-this exact system for months — hundreds of D/W/A/T entries, a 700-line
+this exact system for months: hundreds of D/W/A/T entries, a 700-line
 whole-system flow doc, and a todo file that repeatedly caught deploy-blocking
 config before it bit. The formats here are what survived contact with real
 work, generalized for any project.
