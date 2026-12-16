@@ -17,7 +17,10 @@ files before you end your turn.** If a file is missing, recreate it (the
 structure and tone in each file.
 
 Update them **incrementally as you work**, not only when asked. These docs
-are relied on to survive across chat sessions.
+are relied on to survive across chat sessions. A Stop hook
+(`brain/tools/brain_hook.py`) sends you back if you end a turn that changed
+code without touching `brain/`; if nothing was worth recording, say so in
+one line.
 
 ### `brain/decisions.md` — the decision log
 Append (newest-first, under a dated heading) an entry for **every meaningful

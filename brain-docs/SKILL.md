@@ -100,7 +100,11 @@ it changes how decisions are stored and adds **Sync** and **Backfill**.
    to sit naturally in the file; don't duplicate it if a version is already
    present.
 
-4. **Seed `flow.md` with a real trace** in the format described under
+4. **Install the Stop hook** as described in "The Stop hook" below. It is
+   always installed; don't ask. In a team brain, do this after Q3 in "Team
+   setup", because Q3 decides which settings file it goes in.
+
+5. **Seed `flow.md` with a real trace** in the format described under
    "`brain/flow.md`" below. Explore the codebase and write the actual entry
    points and call paths — a skeleton with placeholders has no value until
    it describes the real system. Start with the Overview `components` block
@@ -109,20 +113,79 @@ it changes how decisions are stored and adds **Sync** and **Backfill**.
    a 🔴 todo naming the areas still unmapped. Only skip this (leaving the
    template + a 🔴 todo item to do it later) if the user asks to skip it.
 
-5. **Install the viewer:** copy `assets/viewer/flow-viewer.html` to
+6. **Install the viewer:** copy `assets/viewer/flow-viewer.html` to
    `brain/flow-viewer.html`. Tell the user how to open it: double-click it
    and pick `flow.md` once (Chrome/Edge remember the file and live-reload
    it), or serve the **project root** (`python -m http.server` there, then
    open `http://localhost:8000/brain/flow-viewer.html`). Served that way it
    loads `flow.md` on its own and can show source excerpts for each step.
 
-6. `decisions.md` starts empty of entries (the first real decision will
+7. `decisions.md` starts empty of entries (the first real decision will
    arrive soon enough). If the setup itself involved choices worth recording
    — e.g. the user picked committed-vs-ignored for a specific reason — that
    can be the first entry.
 
 For the precise shape of each file, see the templates; for what good entries
 look like, read `references/examples.md`.
+
+### The Stop hook
+
+The `CLAUDE.md` rule asks for updates; on its own it gets skipped on busy
+turns. The Stop hook makes it a checkpoint. `brain/tools/brain_hook.py`
+(Python 3, standard library only) runs at two moments:
+
+- **After each file write or edit** (`record`): it notes the file, as *code*
+  (anywhere in the project outside `brain/`, `.claude/` and `CLAUDE*.md`) or
+  *brain* (inside `brain/`). Files outside the project are ignored.
+- **When Claude tries to end its turn** (`stop`): if code changed and nothing
+  in `brain/` did, Claude is sent back once, with the changed files listed
+  and what to update. Otherwise the turn ends. The second attempt to stop
+  always goes through, so it can't loop.
+
+It never blocks an edit, does nothing in a project without `brain/`, and
+on any error it exits quietly. It only sees edits made with Claude's file
+tools, not files changed by shell commands.
+
+**Install** (Setup step 4; Maintain mode repairs it):
+
+1. Copy `assets/hooks/brain_hook.py` to `brain/tools/brain_hook.py`.
+2. Pick the Python command: the first of `python`, `python3`, `py -3` whose
+   `--version` prints `Python 3`. Use it as `<py>` below.
+3. Choose the settings file: `.claude/settings.local.json` (personal, not
+   committed) for a solo brain and for a team that picked "Only people who
+   opt in"; `.claude/settings.json` (shared) for a team that picked
+   "Everyone on the team".
+4. **Merge** these entries into that file's `hooks` object. Keep every hook
+   and setting already there; if a brain_hook entry is already present,
+   update it instead of adding a second one.
+
+   ```json
+   {
+     "hooks": {
+       "PostToolUse": [
+         {
+           "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+           "hooks": [{ "type": "command", "timeout": 10,
+             "command": "<py> \"${CLAUDE_PROJECT_DIR}/brain/tools/brain_hook.py\" record" }]
+         }
+       ],
+       "Stop": [
+         {
+           "hooks": [{ "type": "command", "timeout": 10,
+             "command": "<py> \"${CLAUDE_PROJECT_DIR}/brain/tools/brain_hook.py\" stop" }]
+         }
+       ]
+     }
+   }
+   ```
+
+5. Check it: pipe `{}` into `<py> brain/tools/brain_hook.py stop`; it must
+   exit 0 and print nothing. Tell the user the hook is on and takes effect
+   from the next session.
+
+When the hook sends you back, do the update the brain rule asks for. If the
+change really holds nothing worth recording (a typo, formatting, a rename),
+say so in one line and stop.
 
 ---
 
@@ -169,7 +232,10 @@ decision, or learned something worth keeping. Match each file's existing
 structure and tone. If one of the three files is missing, recreate it from
 its template. If `brain/flow-viewer.html` is missing, or its
 `<meta name="brain-docs-viewer" content="N">` version is lower than the copy
-in this skill's `assets/viewer/`, copy the skill's version over it.
+in this skill's `assets/viewer/`, copy the skill's version over it. If
+`brain/tools/brain_hook.py` is missing or differs from the skill's
+`assets/hooks/brain_hook.py`, or neither `.claude/settings.json` nor
+`.claude/settings.local.json` registers it, install it as in "The Stop hook".
 
 ### `brain/decisions.md` — the decision log
 
@@ -361,8 +427,10 @@ never collide. And the brain accounts for **every commit on the main branch**,
 including the ones written by teammates who have never heard of it.
 
 **Nobody outside the brain users has to do anything.** No commit trailers, no
-hooks, no CI. All linkage lives inside `brain/`. Never ask a teammate to
-change how they commit, and never add tooling that runs for them.
+git hooks, no CI. All linkage lives inside `brain/`. Never ask a teammate to
+change how they commit, and never add tooling that runs for them. (The
+brain's Claude Code Stop hook goes in shared settings only when the team
+picked "Everyone on the team" in Q3, the same as the rule.)
 
 ### Layout
 
@@ -373,6 +441,7 @@ brain/
 ├── ledger/              commits that need no decision entry
 ├── decisions-index.md   generated, git-ignored
 ├── tools/brain.py       the helper script
+├── tools/brain_hook.py  the Stop hook (as in solo mode)
 ├── flow.md  todo.md  archive.md  flow-viewer.html      (as in solo mode)
 ```
 
@@ -503,8 +572,8 @@ Same procedure as Sync, over history older than the baseline, with
 
 ### Team setup
 
-After steps 1-6 of Setup mode (seed `flow.md`, `todo.md`, the viewer; do not
-seed `decisions.md`):
+After the other Setup mode steps (seed `flow.md`, `todo.md`, the viewer; do
+not seed `decisions.md`; the Stop hook waits for Q3):
 
 1. Copy `assets/tools/brain.py` to `brain/tools/brain.py` and run
    `python brain/tools/brain.py init`. It records the main branch and the
@@ -521,7 +590,9 @@ seed `decisions.md`):
      asked for it."
 
    Install the **team** block from `assets/claude-md-snippet.md` in the
-   file they chose.
+   file they chose, then install the Stop hook ("The Stop hook") in the
+   matching settings file: `settings.local.json` for opt-in,
+   `settings.json` for everyone.
 3. **Offer a backfill, with the warning** from Backfill mode and the commit
    count `init` printed. Default to skipping it; the user can ask later.
 4. `brain/` must be committed (that is how the brain users share it), so
