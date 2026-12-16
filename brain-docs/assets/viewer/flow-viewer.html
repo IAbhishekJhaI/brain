@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- Bump this when the viewer changes; the brain-docs skill re-copies older versions. -->
-<meta name="brain-docs-viewer" content="3">
+<meta name="brain-docs-viewer" content="4">
 <title>Tracer</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -392,7 +392,15 @@ function parseNodeLine(body) {
   let async = false, cond = null, m;
   for (;;) {
     if (body.startsWith('~')) { async = true; body = body.slice(1).trim(); continue; }
-    if ((m = body.match(/^\[if\s+([^\]]*)\]\s*/i))) { cond = m[1].trim(); body = body.slice(m[0].length); continue; }
+    if (/^\[if\s/i.test(body)) {
+      // Find the bracket that closes "[if", so a condition may hold brackets: [if arr[0] empty]
+      let depth = 0, end = -1;
+      for (let i = 0; i < body.length; i++) {
+        if (body[i] === '[') depth++;
+        else if (body[i] === ']' && --depth === 0) { end = i; break; }
+      }
+      if (end > 0) { cond = body.slice(3, end).trim(); body = body.slice(end + 1).trim(); continue; }
+    }
     if ((m = body.match(/^\[else\]\s*/i))) { cond = 'else'; body = body.slice(m[0].length); continue; }
     break;
   }
@@ -480,14 +488,18 @@ function parseDoc(text) {
       n.parent = top ? top.node : null;
       n.depth = n.parent ? n.parent.depth + 1 : 0;
       if (n.kind === 'call' && !n.path) {
-        let a = n.parent; while (a && !(a.kind === 'call' && a.path)) a = a.parent;
-        if (a) { n.path = a.path; n.inherited = true; }
+        // A bare symbol lives in its caller's file, but never across a => boundary.
+        let a = n.parent; while (a && a.kind !== 'boundary' && !(a.kind === 'call' && a.path)) a = a.parent;
+        if (a && a.kind === 'call') { n.path = a.path; n.inherited = true; }
+        else if (a) lint('info', `"${n.symbol}" runs across a boundary, so its file is unknown — write it as path :: symbol`, no);
       }
       (n.parent ? n.parent.children : flow.roots).push(n);
       stack.push({ indent, node: n });
       prev = n;
       if (n.note.length > LIMITS.note) lint('warn', `Note is ${n.note.length} chars (limit ${LIMITS.note}) — keep notes to what the hop does`, no);
-      if (HISTORY_RE.test(body)) lint('warn', `History/changelog wording: "${body.match(HISTORY_RE)[0]}" — flow.md describes the current code only`, no);
+      // File paths may hold words like "old" or "legacy": check everything but the path.
+      const words = n.path && !n.inherited ? body.replace(n.path, ' ') : body;
+      if (HISTORY_RE.test(words)) lint('warn', `History/changelog wording: "${words.match(HISTORY_RE)[0]}" — flow.md describes the current code only`, no);
     }
     if (pendingPhase) lint('info', `Phase "${pendingPhase.name}" has no steps`, pendingPhase.line);
   };
@@ -564,7 +576,8 @@ function parseDoc(text) {
       const paths = (row.files.match(/`[^`]+`/g) || []).length;
       if (paths > LIMITS.keyPaths) lint('warn', `Key files row "${row.concern}" lists ${paths} paths (limit ${LIMITS.keyPaths})`, no);
       if (row.files.length > LIMITS.keyRowChars) lint('warn', `Key files row "${row.concern}" reads like prose — paths only`, no);
-      if (HISTORY_RE.test(ln)) lint('warn', `History/changelog wording in Key files: "${ln.match(HISTORY_RE)[0]}"`, no);
+      const words = ln.replace(/`[^`]*`/g, ' '); // skip the `paths`
+      if (HISTORY_RE.test(words)) lint('warn', `History/changelog wording in Key files: "${words.match(HISTORY_RE)[0]}"`, no);
     } else {
       sec.text.push(ln);
     }
@@ -652,11 +665,14 @@ function layerOf(doc, path) {
 }
 
 // A flow's trace = its call and @ref lines in source order. Effects and results
-// attach to the nearest step above them; a boundary attaches to the next step.
+// attach to the step they sit under; at the top level, to the nearest step above
+// (or the first step below, before any step). A boundary attaches to the next
+// step; one with no step after it is the trace's tail.
 function buildSteps(doc, f, lint) {
   f.steps = []; f.phases = [];
   const explicit = (function has(ns) { return ns.some(n => n.phaseStart || has(n.children)); })(f.roots);
-  let cur = null, pendingBnd = null;
+  let cur = null, pendingBnd = null, lastStep = null, early = [];
+  const attach = (st, n) => { n.stepParent = st; (n.kind === 'effect' ? st.effects : st.results).push(n); };
   const visit = (n, anc) => {
     if (n.phaseStart) { cur = { name: n.phaseStart.name, sub: n.phaseStart.sub, steps: [] }; f.phases.push(cur); }
     n.stepParent = anc;
@@ -666,18 +682,23 @@ function buildSteps(doc, f, lint) {
       n.layer = (n.kind === 'call' && n.path ? layerOf(doc, n.path) : null) || (anc ? anc.layer : null) || doc.layers[0];
       n.boundary = pendingBnd; pendingBnd = null;
       if (anc) anc.subSteps.push(n);
-      f.steps.push(n);
+      f.steps.push(n); lastStep = n;
+      for (const e of early) attach(n, e);
+      early = [];
       if (explicit) {
         if (!cur) { cur = { name: 'Start', sub: '', steps: [] }; f.phases.push(cur); lint('info', `Flow "${f.name}" has steps before its first "==" phase line`, n.line); }
       } else if (!cur || cur.layer !== n.layer) { cur = { name: n.layer.name, sub: '', layer: n.layer, steps: [] }; f.phases.push(cur); }
       cur.steps.push(n); n.phase = cur;
       here = n;
     } else if (n.kind === 'boundary') pendingBnd = n;
-    else if (n.kind === 'effect' && anc) anc.effects.push(n);
-    else if (n.kind === 'result' && anc) anc.results.push(n);
+    else if (n.kind === 'effect' || n.kind === 'result') {
+      const st = anc || lastStep;
+      if (st) attach(st, n); else early.push(n);
+    }
     for (const c of n.children) visit(c, here);
   };
   for (const r of f.roots) visit(r, null);
+  f.tailBoundary = pendingBnd;
   f.phases = f.phases.filter(p => p.steps.length);
   f.phases.forEach((p, i) => { p.idx = i; p.hue = p.steps[0].layer.hue; });
   const last = f.roots[f.roots.length - 1];
@@ -719,13 +740,30 @@ const idb = {
   async set(k, v) { try { const db = await this.open(); await new Promise((res, rej) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(v, k); t.oncomplete = res; t.onerror = () => rej(t.error); }); } catch (e) { /* storage unavailable */ } },
 };
 
+// Node ids are positions, so an edit above a node shifts them. Across a reload,
+// find a node again by its flow, its text and which copy of that text it is.
+function nodeKey(n) {
+  if (!n || !S.doc) return null;
+  let k = 0;
+  for (const m of S.doc.nodes.values()) { if (m === n) break; if (m.flow === n.flow && m.raw === n.raw) k++; }
+  return { flow: n.flow.id, raw: n.raw, k };
+}
+function findByKey(doc, key) {
+  if (!key) return null;
+  const same = [...doc.nodes.values()].filter(m => m.flow.id === key.flow && m.raw === key.raw);
+  return same[key.k] || same[0] || null;
+}
 function setText(text, src) {
   if (src) S.src = src;
   S.src.text = text;
   S.src.at = new Date();
+  const f0 = curFlow();
+  const selKey = nodeKey(S.sel), curKey = nodeKey(f0 && f0.steps[S.cursor]);
   S.doc = parseDoc(text);
   SRC.clear();
-  if (S.sel) S.sel = S.doc.nodes.get(S.sel.id) || null;
+  S.sel = findByKey(S.doc, selKey);
+  const cur = findByKey(S.doc, curKey);
+  if (cur && cur.step != null) S.cursor = cur.step;
   render();
 }
 async function loadFromUrl() {
@@ -754,9 +792,12 @@ async function reconnect() {
   try { if ((await S.pendingHandle.requestPermission({ mode: 'read' })) === 'granted') await useHandle(S.pendingHandle); }
   catch (e) { S.pendingHandle = null; render(); }
 }
-let polling = false;
+// Live reload. After a failure (file moved, server stopped) wait longer between
+// tries, up to 30 s, instead of logging a failed request every 2 s.
+let polling = false, pollFails = 0, pollSkip = 0;
 setInterval(async () => {
   if (!S.src || !S.src.live || document.hidden || polling) return;
+  if (pollSkip > 0) { pollSkip--; return; }
   polling = true;
   try {
     if (S.src.kind === 'handle') {
@@ -764,9 +805,11 @@ setInterval(async () => {
       if (f.lastModified !== S.src.lastMod) { S.src.lastMod = f.lastModified; setText(await f.text()); }
     } else if (S.src.kind === 'url') {
       const r = await fetch('flow.md', { cache: 'no-store' });
-      if (r.ok) { const t = await r.text(); if (t !== S.src.text) setText(t); }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const t = await r.text(); if (t !== S.src.text) setText(t);
     }
-  } catch (e) { /* file moved or server stopped; keep last good render */ }
+    pollFails = 0;
+  } catch (e) { pollFails++; pollSkip = Math.min(14, 2 ** pollFails - 1); /* keep last good render */ }
   finally { polling = false; }
 }, POLL_MS);
 
@@ -1039,6 +1082,10 @@ function renderTrace(f) {
     }
     wrap.append(band);
   }
+  if (f.tailBoundary) {
+    const b = f.tailBoundary;
+    wrap.append(h('div', { class: 'grid brow' }, h('button', { class: 'bnd', title: 'Process / network boundary', onclick: () => pickNode(b) }, '⇄ ' + b.label + (b.note ? ' — ' + b.note : ''))));
+  }
   if (f.returnNode) {
     const r = f.returnNode;
     wrap.append(h('div', { class: 'grid rrow' }, h('div', { class: 'ret' }, h('span', { class: 'l' }, 'RETURN'), inline(r.label), r.note && ' — ' + r.note)));
@@ -1083,7 +1130,10 @@ function renderOverview() {
   if (intro.length) wrap.append(prose(d.intro));
   const ov = d.overview;
   if (ov && (ov.edges.length || ov.nodes.length)) wrap.append(componentsSvg(ov));
-  if (ov) { const t = ov.text.filter(l => l.trim()); if (t.length) wrap.append(prose(ov.text)); }
+  if (ov) {
+    const t = ov.text.filter(l => l.trim()); if (t.length) wrap.append(prose(ov.text));
+    for (const c of ov.code) wrap.append(h('pre', { class: 'mono' }, c));
+  }
   if (d.flows.length) {
     wrap.append(h('h3', null, 'Traces'));
     wrap.append(h('div', { class: 'cards' }, d.flows.map(f => {
