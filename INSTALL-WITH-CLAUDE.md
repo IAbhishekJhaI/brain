@@ -3,7 +3,10 @@
 > **For humans:** copy this whole file (the "Copy raw file" button at the
 > top right on GitHub), paste it into Claude Code, and press Enter. Claude
 > installs the skill, checks it, and offers to set up a brain for the
-> project you have open. You only answer two or three questions.
+> project you have open. You only answer a few questions: where to install
+> it, whether the brain is just for you or for your team, and whether to
+> save it in git. Not sure? Pick the option marked "recommended"; you can
+> change any of them later.
 >
 > Or paste this one line instead:
 > `Read https://raw.githubusercontent.com/IAbhishekJhaI/brain/main/INSTALL-WITH-CLAUDE.md and follow it.`
@@ -160,16 +163,23 @@ the user that future sessions load the skill on their own.
 ### 8. Offer to set up this project
 
 - **The current directory is a project with no `brain/` folder:** ask
-  **"Set up a brain for this project now?"** with these options:
-  - **Solo brain (recommended)**: one `decisions.md`. Best for one person.
-  - **Team brain**: one file per decision, plus sync of teammates' commits.
-    For repos where several people commit.
+  **"Set up a brain for this project now? Who will use it?"** with these
+  options, worded like this:
+  - **Just me (Solo)**, recommended if unsure: "You're the only person
+    who'll use the brain with Claude on this project. You can switch to
+    Team later."
+  - **Me and my teammates (Team)**: "More than one person will use it. Each
+    decision gets its own file so nobody overwrites anyone, and Claude can
+    catch up on commits teammates made without it. The `brain/` folder is
+    saved in git so everyone shares it."
   - **Not now**
   
   On Solo, follow the skill's **Setup mode**. On Team, follow its
-  **Team setup** section (under "Team mode"). Those sections do the rest:
-  they ask whether to git-ignore or commit `brain/`, add the standing rule to
-  `CLAUDE.md`, trace the real code into `flow.md`, and copy the viewer.
+  **Team setup** section (under "Team mode"). This answer is Setup mode's
+  Q1, so don't ask it again. Those sections do the rest, and ask their
+  remaining questions in the plain wording SKILL.md gives: whether to save
+  `brain/` in git (solo), and whose Claude keeps it updated (team). They
+  also trace the real code into `flow.md` and copy the viewer.
 - **`brain/` already exists:** don't set anything up. Say the skill will
   maintain it (or offer to upgrade it, if SKILL.md's Upgrade mode applies).
 - **Not a project:** skip this step and say how to start later (step 9).

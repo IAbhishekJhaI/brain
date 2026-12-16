@@ -59,17 +59,36 @@ it changes how decisions are stored and adds **Sync** and **Backfill**.
    to the project's name; keep the maintenance blockquotes — they remind
    future sessions of the rules even if this skill doesn't load.
 
-2. **Ask who the brain is for: solo or team.** If several people work in the
-   repo and more than one of them will use the brain, set up a team brain:
-   follow "Team mode → Team setup" after these steps (it is always
-   committed, so skip the question below). Otherwise it is a solo brain:
-   **ask whether `brain/` should be git-ignored.** Don't assume — this is a
-   real tradeoff the user owns:
-   - *Git-ignored (local)*: the notes can be candid — honest tradeoffs,
-     "this is a hack", API-billing gripes — because nobody else reads them.
-     But they live on one machine and won't reach teammates or CI.
-   - *Committed*: the whole team (and every future clone) shares the memory,
-     at the cost of writing for an audience.
+2. **Ask the setup questions in plain words.** New users often don't know
+   git or Claude jargon, so show each option with the label and one-line
+   explanation below (use AskUserQuestion if you have it). Don't assume an
+   answer; do mark the recommended option so an unsure user can just pick it.
+   If the install flow already asked Q1, don't ask it again.
+
+   **Q1. "Who will use this brain?"**
+   - **Just me (Solo)** — *recommended if unsure.* "You're the only person
+     who'll use the brain with Claude on this project. You can switch to
+     Team later."
+   - **Me and my teammates (Team)** — "More than one person will use it.
+     Each decision gets its own file so nobody overwrites anyone, and Claude
+     can catch up on commits teammates made without it. The `brain/` folder
+     is saved in git so everyone shares it."
+
+   On Team, follow "Team mode → Team setup" after these steps and skip Q2
+   (a team brain is always saved in git).
+
+   **Q2 (Solo only). "Should the brain be saved in git with your code?"**
+   - **Keep it on this computer only** — *recommended if unsure.* "`brain/`
+     is added to `.gitignore`. Nobody else sees it, so the notes can be
+     blunt. But git doesn't back it up, and it won't be there on another
+     machine or a fresh clone."
+   - **Save it in git** — "`brain/` is committed like any other file:
+     backed up, on every clone, and readable by anyone who can see the repo,
+     so the notes are written for others to read."
+
+   Add this line under Q2: "Easy to change later: to start sharing, remove
+   the `brain/` line from `.gitignore` and commit." (Going the other way is
+   harder, because git keeps history; that is why local is the safe default.)
    Apply their choice (add `brain/` to `.gitignore`, or not).
 
 3. **Install the standing rule into the project's `CLAUDE.md`** (create the
@@ -491,12 +510,18 @@ seed `decisions.md`):
    `python brain/tools/brain.py init`. It records the main branch and the
    current tip as the baseline, and creates `decisions/`, `ledger/` and a
    `brain/.gitignore` for the generated index.
-2. **Ask where the standing rule goes.** The shared `CLAUDE.md` makes every
-   teammate's Claude sessions maintain the brain too. `CLAUDE.local.md`
-   (personal, git-ignored) keeps it to the people who opted in; each brain
-   user adds it to their own. When only a few people on the team use the
-   brain, recommend `CLAUDE.local.md`. Install the **team** block from
-   `assets/claude-md-snippet.md`.
+2. **Ask where the standing rule goes**, in plain words:
+
+   **Q3. "Whose Claude should keep the brain updated?"**
+   - **Only people who opt in (`CLAUDE.local.md`)** — *recommended.* "The
+     rule goes in your personal file, which isn't committed. Teammates who
+     want the brain add the same block to theirs."
+   - **Everyone on the team (`CLAUDE.md`)** — "The rule goes in the shared
+     file, so every teammate's Claude updates the brain, even if they never
+     asked for it."
+
+   Install the **team** block from `assets/claude-md-snippet.md` in the
+   file they chose.
 3. **Offer a backfill, with the warning** from Backfill mode and the commit
    count `init` printed. Default to skipping it; the user can ask later.
 4. `brain/` must be committed (that is how the brain users share it), so

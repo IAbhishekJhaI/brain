@@ -51,7 +51,8 @@ Get any agent up to date on your project — its flow, its constraints, the
 
 **Setup mode** — in a project without a `brain/` folder, it:
 1. Creates `brain/` and seeds the three files from templates
-2. Asks whether to git-ignore it (candid local notes) or commit it (team-shared memory)
+2. Asks whether the brain is just for you or for your team, and whether to
+   save it in git (see [Which options should I pick?](#which-options-should-i-pick))
 3. Installs a standing rule into your `CLAUDE.md` so the docs get updated
    every session automatically — even sessions where the skill itself never triggers
 4. Traces your actual codebase into `flow.md` (not just a skeleton)
@@ -119,8 +120,8 @@ the task in plain language; Claude reads the skill's description, sees the
 match, and runs it. The skill will:
 
 1. Create `brain/` with the three seeded files
-2. Ask whether to git-ignore `brain/` (candid local notes) or commit it
-   (team-shared memory) — your call
+2. Ask who the brain is for (just you, or your team) and whether to save
+   it in git — see [Which options should I pick?](#which-options-should-i-pick)
 3. Add the standing rule to your `CLAUDE.md` (creating it if needed)
 4. Trace your actual codebase into `flow.md`
 5. Copy the viewer to `brain/flow-viewer.html`
@@ -129,6 +130,36 @@ match, and runs it. The skill will:
 `CLAUDE.md` (which Claude loads every session automatically), so the docs keep
 loading, updating, and staying current across every future session on their
 own — no need to re-run anything.
+
+### Which options should I pick?
+
+Setup asks up to three questions. **Not sure? Pick _Just me_ and _Keep it
+on this computer only_.** Every choice can be changed later.
+
+**1. Who will use this brain?**
+
+| Option | Pick it if… |
+|---|---|
+| **Just me (Solo)** *(recommended if unsure)* | You're the only person who'll use the brain with Claude on this project. You can switch to Team later. |
+| **Me and my teammates (Team)** | More than one person will use it. Each decision gets its own file so nobody overwrites anyone, and Claude can catch up on commits teammates made without it. The `brain/` folder is saved in git so everyone shares it. |
+
+**2. Should the brain be saved in git with your code?** *(Solo only)*
+
+| Option | What it means |
+|---|---|
+| **Keep it on this computer only** *(recommended if unsure)* | `brain/` is added to `.gitignore`. Nobody else sees it, so the notes can be blunt. But git doesn't back it up, and it won't be there on another machine or a fresh clone. |
+| **Save it in git** | `brain/` is committed like any other file: backed up, on every clone, and readable by anyone who can see the repo, so the notes are written for others to read. |
+
+Easy to change later: to start sharing, remove the `brain/` line from
+`.gitignore` and commit. (Going the other way is harder, because git keeps
+history; that is why local is the safe default.)
+
+**3. Whose Claude should keep the brain updated?** *(Team only)*
+
+| Option | What it means |
+|---|---|
+| **Only people who opt in (`CLAUDE.local.md`)** *(recommended)* | The rule goes in your personal file, which isn't committed. Teammates who want the brain add the same block to theirs. |
+| **Everyone on the team (`CLAUDE.md`)** | The rule goes in the shared file, so every teammate's Claude updates the brain, even if they never asked for it. |
 
 
 ## Use
@@ -204,9 +235,10 @@ The script does the bookkeeping so the agent doesn't spend tokens on it:
 | `… init` / `… migrate` | start a team brain / split a solo `decisions.md` |
 
 `brain/` is committed in team mode; that is how the brain users share it.
-The standing rule can go in the shared `CLAUDE.md` (every teammate's Claude
-keeps the brain up) or in each brain user's `CLAUDE.local.md` (only the
-people who opted in).
+The rule that keeps the brain updated goes either in each brain user's own
+`CLAUDE.local.md` (only people who opt in; recommended) or in the shared
+`CLAUDE.md` (every teammate's Claude updates it). See
+[Which options should I pick?](#which-options-should-i-pick).
 
 ## The flow.md format
 
